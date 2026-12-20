@@ -1,13 +1,17 @@
 name: CI
 on:
   pull_request:
-    branches: [dev, main]
   push:
     branches: [dev, main]
+  # Advisories are published without a commit, so audit weekly as well.
+  # Scheduled runs use the default branch, which is dev.
+  schedule:
+    - cron: '0 0 * * 1' # UTC: Monday 09:00 JST
 permissions:
   contents: read
 jobs:
   build-and-test:
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,3 +23,15 @@ jobs:
       - run: npm test
       - name: Check package contents
         run: npm pack --dry-run
+
+  dependency-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.1'
+      # Reads package-lock.json only, so no install is needed.
+      # Fails on High and Critical advisories. Do not lower the level.
+      - run: npm audit --audit-level=high
